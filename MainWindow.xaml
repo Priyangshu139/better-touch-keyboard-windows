@@ -1,0 +1,1840 @@
+<Window x:Class="GhostBoard.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:GhostBoard"
+        mc:Ignorable="d"
+        Title="GhostBoard" 
+        WindowStyle="None" 
+        AllowsTransparency="True" 
+        Background="Transparent" 
+        Topmost="True"
+        WindowStartupLocation="Manual"
+        Width="970" 
+        Height="310"
+        Opacity="{Binding EffectiveOpacity}">
+
+    <Window.Resources>
+        <local:KeyLabelConverter x:Key="KeyLabelConverter"/>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+
+        <!-- Dynamic brushes for green save confirmation effect -->
+        <SolidColorBrush x:Key="KeyBackgroundBrush" Color="#221e1e24"/>
+        <SolidColorBrush x:Key="KeyBorderBrush" Color="#44ffffff"/>
+
+        <!-- Base Button Style with Glassmorphic effects and animations -->
+        <!-- Base Button Style with Glassmorphic effects and animations -->
+        <Style x:Key="KeyButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{Binding DataContext.KeyBgColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            <Setter Property="BorderBrush" Value="{Binding DataContext.BorderColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="{Binding DataContext.KeyTextColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            <Setter Property="FontFamily" Value="Segoe UI Semibold, Segoe UI"/>
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="Padding" Value="2"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" 
+                                Background="{TemplateBinding Background}" 
+                                BorderBrush="{TemplateBinding BorderBrush}" 
+                                BorderThickness="{TemplateBinding BorderThickness}" 
+                                CornerRadius="8"
+                                SnapsToDevicePixels="true"
+                                VerticalAlignment="Stretch"
+                                HorizontalAlignment="Stretch">
+                            <ContentPresenter x:Name="contentPresenter" 
+                                              Focusable="False" 
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" 
+                                              Margin="{TemplateBinding Padding}" 
+                                              RecognizesAccessKey="True" 
+                                              SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" 
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <!-- Storyboard to animate click highlight and fade out in 200ms -->
+                            <EventTrigger RoutedEvent="Button.Click">
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <ColorAnimation Storyboard.TargetName="border"
+                                                         Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                         From="#997A00FF" To="#221e1e24" Duration="0:0:0.2"
+                                                         FillBehavior="Stop"/>
+                                        <ColorAnimation Storyboard.TargetName="border"
+                                                         Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Color)"
+                                                         From="#FFD500F9" To="#44ffffff" Duration="0:0:0.2"
+                                                         FillBehavior="Stop"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                            <Trigger Property="IsMouseOver" Value="true">
+                                <Setter TargetName="border" Property="BorderBrush" Value="{Binding DataContext.AccentColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                <Setter Property="Foreground" Value="{Binding DataContext.KeyTextColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="false">
+                                <Setter TargetName="border" Property="Opacity" Value="0.3"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Specific styling for Modifiers to highlight active state -->
+        <Style x:Key="ShiftKeyStyle" TargetType="Button" BasedOn="{StaticResource KeyButtonStyle}">
+            <Setter Property="FontSize" Value="13"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsShiftActive}" Value="True">
+                    <Setter Property="Background" Value="{Binding DataContext.AccentColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                    <Setter Property="BorderBrush" Value="{Binding DataContext.KeyTextColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="CtrlKeyStyle" TargetType="Button" BasedOn="{StaticResource KeyButtonStyle}">
+            <Setter Property="FontSize" Value="13"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCtrlActive}" Value="True">
+                    <Setter Property="Background" Value="{Binding DataContext.AccentColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                    <Setter Property="BorderBrush" Value="{Binding DataContext.KeyTextColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="AltKeyStyle" TargetType="Button" BasedOn="{StaticResource KeyButtonStyle}">
+            <Setter Property="FontSize" Value="13"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsAltActive}" Value="True">
+                    <Setter Property="Background" Value="{Binding DataContext.AccentColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                    <Setter Property="BorderBrush" Value="{Binding DataContext.KeyTextColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="WinKeyStyle" TargetType="Button" BasedOn="{StaticResource KeyButtonStyle}">
+            <Setter Property="FontSize" Value="13"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsWinActive}" Value="True">
+                    <Setter Property="Background" Value="{Binding DataContext.AccentColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                    <Setter Property="BorderBrush" Value="{Binding DataContext.KeyTextColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="FnKeyStyle" TargetType="Button" BasedOn="{StaticResource KeyButtonStyle}">
+            <Setter Property="FontSize" Value="13"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsFnActive}" Value="True">
+                    <Setter Property="Background" Value="{Binding DataContext.AccentColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                    <Setter Property="BorderBrush" Value="{Binding DataContext.KeyTextColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="CapsKeyStyle" TargetType="Button" BasedOn="{StaticResource KeyButtonStyle}">
+            <Setter Property="FontSize" Value="13"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCapsLockActive}" Value="True">
+                    <Setter Property="Background" Value="{Binding DataContext.AccentColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                    <Setter Property="BorderBrush" Value="{Binding DataContext.KeyTextColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Theme customizer items template & combobox style -->
+        <DataTemplate x:Key="ColorComboItemTemplate">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Width="16" Height="12" CornerRadius="2" Background="{Binding ColorBrush}" BorderBrush="#55FFFFFF" BorderThickness="1" Margin="0,0,8,0"/>
+                <TextBlock Text="{Binding Name}" Foreground="White" FontSize="11" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <Style x:Key="ColorComboBoxStyle" TargetType="ComboBox">
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Background" Value="#15FFFFFF"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#33FFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="ItemTemplate" Value="{StaticResource ColorComboItemTemplate}"/>
+            <Setter Property="Padding" Value="4,3"/>
+        </Style>
+
+        <Style x:Key="ThemeSelectButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Background" Value="#15FFFFFF"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#33FFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#33FFFFFF"/>
+                                <Setter Property="BorderBrush" Value="{Binding DataContext.AccentColorBrush, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter Property="Background" Value="#44FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <!-- Sleek border panel holding the entire layout -->
+    <Border CornerRadius="16" 
+            Background="{Binding BgColorBrush}" 
+            BorderBrush="{Binding BorderColorBrush}" 
+            BorderThickness="2" 
+            Margin="10"
+            Padding="12,8,12,12">
+        <Border.Effect>
+            <DropShadowEffect Color="{Binding BorderColorValue}" BlurRadius="20" ShadowDepth="0" Opacity="0.35"/>
+        </Border.Effect>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/> <!-- Thin, always-visible Drag Handle -->
+                <RowDefinition Height="Auto"/> <!-- Settings Panel (Toggleable) -->
+                <RowDefinition Height="*"/>    <!-- Main Keyboards -->
+            </Grid.RowDefinitions>
+
+            <!-- 1. Always-Visible Drag Handle at the very top -->
+            <Border x:Name="DragHandle" 
+                    Grid.Row="0" 
+                    Background="Transparent" 
+                    Height="18" 
+                    Margin="0,0,0,5"
+                    Cursor="SizeAll"
+                    ToolTip="Drag to reposition keyboard"
+                    MouseDown="DragHandle_MouseDown"
+                    MouseMove="DragHandle_MouseMove"
+                    MouseUp="DragHandle_MouseUp">
+                <Border Background="#44FFFFFF" 
+                        Width="100" Height="4" 
+                        CornerRadius="2" 
+                        HorizontalAlignment="Center" 
+                        VerticalAlignment="Center"/>
+            </Border>
+
+            <!-- 2. Settings Bar (Collapsible control panel) -->
+            <Grid Grid.Row="1" 
+                  Margin="0,0,0,10" 
+                  Visibility="{Binding IsSettingsVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/> <!-- Title -->
+                    <ColumnDefinition Width="*"/>    <!-- Spacer -->
+                    <ColumnDefinition Width="Auto"/> <!-- Layout Selector Tabs -->
+                    <ColumnDefinition Width="Auto"/> <!-- Sliders Panel -->
+                    <ColumnDefinition Width="Auto"/> <!-- State Control Buttons -->
+                    <ColumnDefinition Width="Auto"/> <!-- Advanced Settings Button -->
+                    <ColumnDefinition Width="Auto"/> <!-- Clipboard Button -->
+                    <ColumnDefinition Width="Auto"/> <!-- Close Button -->
+                </Grid.ColumnDefinitions>
+
+                <!-- Neon Glowing Title -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" ToolTip="Press Ctrl + Alt + K to show/hide keyboard at any time.">
+                    <TextBlock Text="GHOST" Foreground="{Binding AccentColorBrush}" FontFamily="Segoe UI Black" FontSize="14" FontWeight="Bold"/>
+                    <TextBlock Text="BOARD" Foreground="#FFD500F9" FontFamily="Segoe UI Black" FontSize="14" FontWeight="Bold"/>
+                    <TextBlock Text=" v1.4.0" Foreground="#66FFFFFF" FontFamily="Segoe UI" FontSize="9" VerticalAlignment="Bottom" Margin="4,0,0,2"/>
+                </StackPanel>
+
+                <!-- Layout Tabs Selector -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,15,0">
+                    <RadioButton Content="60%" 
+                                 Style="{StaticResource {x:Type ToggleButton}}" 
+                                 Height="26" Width="55" 
+                                 FontSize="11" Padding="3"
+                                 Background="#22FFFFFF" Foreground="White"
+                                 IsChecked="{Binding Is60PercentLayout, Mode=OneWay}"
+                                 Command="{Binding ToggleLayoutCommand}" CommandParameter="60"
+                                 Margin="0,0,4,0" Focusable="False">
+                        <RadioButton.Resources>
+                            <Style TargetType="Border">
+                                <Setter Property="CornerRadius" Value="6"/>
+                            </Style>
+                        </RadioButton.Resources>
+                    </RadioButton>
+                    <RadioButton Content="Split" 
+                                 Style="{StaticResource {x:Type ToggleButton}}" 
+                                 Height="26" Width="55" 
+                                 FontSize="11" Padding="3"
+                                 Background="#22FFFFFF" Foreground="White"
+                                 IsChecked="{Binding IsSplit60Layout, Mode=OneWay}"
+                                 Command="{Binding ToggleLayoutCommand}" CommandParameter="Split60"
+                                 Margin="0,0,4,0" Focusable="False">
+                        <RadioButton.Resources>
+                            <Style TargetType="Border">
+                                <Setter Property="CornerRadius" Value="6"/>
+                            </Style>
+                        </RadioButton.Resources>
+                    </RadioButton>
+                    <RadioButton Content="TKL" 
+                                 Style="{StaticResource {x:Type ToggleButton}}" 
+                                 Height="26" Width="55"
+                                 FontSize="11" Padding="3"
+                                 Background="#22FFFFFF" Foreground="White"
+                                 IsChecked="{Binding IsTklLayout, Mode=OneWay}"
+                                 Command="{Binding ToggleLayoutCommand}" CommandParameter="TKL"
+                                 Focusable="False">
+                        <RadioButton.Resources>
+                            <Style TargetType="Border">
+                                <Setter Property="CornerRadius" Value="6"/>
+                            </Style>
+                        </RadioButton.Resources>
+                    </RadioButton>
+                </StackPanel>
+
+                <!-- Control Sliders -->
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="5,0,15,0">
+                    <!-- Opacity Slider -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="OPACITY" Foreground="#AAFFFFFF" FontSize="9" FontFamily="Segoe UI" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Slider Minimum="0.2" Maximum="1.0" 
+                                Value="{Binding OpacityValue}" 
+                                Width="70" 
+                                VerticalAlignment="Center" 
+                                Focusable="False"/>
+                    </StackPanel>
+
+                    <!-- Split Gap Slider (Visible only in Split layout mode) -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" 
+                                Visibility="{Binding IsSplit60Layout, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Text="GAP" Foreground="#AAFFFFFF" FontSize="9" FontFamily="Segoe UI" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Slider Minimum="20" Maximum="1200" 
+                                Value="{Binding SplitGapWidth}" 
+                                Width="70" 
+                                VerticalAlignment="Center" 
+                                Focusable="False"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- State Control Buttons (Slot 1, Slot 2, Slot 3) -->
+                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="5,0,15,0">
+                    <Button x:Name="Slot1Button"
+                            Content="Slot 1"
+                            PreviewMouseDown="SlotButton_PreviewMouseDown"
+                            PreviewMouseUp="SlotButton_PreviewMouseUp"
+                            Height="26" Width="55" 
+                            FontSize="11" Padding="3"
+                            Background="#22FFFFFF" Foreground="White"
+                            BorderBrush="#44ffffff" BorderThickness="1"
+                            Margin="0,0,4,0" Focusable="False">
+                        <Button.Resources>
+                            <Style TargetType="Border">
+                                <Setter Property="CornerRadius" Value="6"/>
+                            </Style>
+                        </Button.Resources>
+                    </Button>
+                    <Button x:Name="Slot2Button"
+                            Content="Slot 2"
+                            PreviewMouseDown="SlotButton_PreviewMouseDown"
+                            PreviewMouseUp="SlotButton_PreviewMouseUp"
+                            Height="26" Width="55" 
+                            FontSize="11" Padding="3"
+                            Background="#22FFFFFF" Foreground="White"
+                            BorderBrush="#44ffffff" BorderThickness="1"
+                            Margin="0,0,4,0" Focusable="False">
+                        <Button.Resources>
+                            <Style TargetType="Border">
+                                <Setter Property="CornerRadius" Value="6"/>
+                            </Style>
+                        </Button.Resources>
+                    </Button>
+                    <Button x:Name="Slot3Button"
+                            Content="Slot 3"
+                            PreviewMouseDown="SlotButton_PreviewMouseDown"
+                            PreviewMouseUp="SlotButton_PreviewMouseUp"
+                            Height="26" Width="55" 
+                            FontSize="11" Padding="3"
+                            Background="#22FFFFFF" Foreground="White"
+                            BorderBrush="#44ffffff" BorderThickness="1"
+                            Focusable="False">
+                        <Button.Resources>
+                            <Style TargetType="Border">
+                                <Setter Property="CornerRadius" Value="6"/>
+                            </Style>
+                        </Button.Resources>
+                    </Button>
+                </StackPanel>
+
+                <!-- Advanced Settings Button -->
+                <Button Grid.Column="5" 
+                        Content="⚙ Adv" 
+                        Click="AdvSettingsButton_Click" 
+                        Height="26" Width="55" 
+                        FontSize="10" Padding="3"
+                        Background="#22FFFFFF" Foreground="White" 
+                        BorderBrush="#44ffffff" BorderThickness="1"
+                        Margin="0,0,8,0" Focusable="False"
+                        ToolTip="Open Advanced Styling &amp; Themes">
+                    <Button.Resources>
+                        <Style TargetType="Border">
+                            <Setter Property="CornerRadius" Value="6"/>
+                        </Style>
+                    </Button.Resources>
+                </Button>
+
+                <!-- Clipboard Button -->
+                <Button Grid.Column="6" 
+                        Content="📋" 
+                        Click="ClipboardButton_Click" 
+                        Width="26" Height="26" 
+                        FontFamily="Segoe UI" FontSize="12"
+                        Background="#22FFFFFF" Foreground="White" 
+                        BorderBrush="#44ffffff" BorderThickness="1"
+                        Margin="0,0,8,0" Focusable="False"
+                        ToolTip="Open Clipboard History">
+                    <Button.Resources>
+                        <Style TargetType="Border">
+                            <Setter Property="CornerRadius" Value="6"/>
+                        </Style>
+                    </Button.Resources>
+                </Button>
+
+                <!-- Close Button -->
+                <Button Grid.Column="7" 
+                        Content="✕" 
+                        Command="{Binding CloseCommand}" 
+                        Width="26" Height="26" 
+                        FontFamily="Segoe UI Semibold" FontSize="11"
+                        Background="#33FF1744" Foreground="#FFFF5252" 
+                        BorderBrush="#88FF1744" BorderThickness="1"
+                        Margin="0,0,4,0" Focusable="False"
+                        ToolTip="Shutdown GhostBoard">
+                    <Button.Resources>
+                        <Style TargetType="Border">
+                            <Setter Property="CornerRadius" Value="6"/>
+                        </Style>
+                    </Button.Resources>
+                </Button>
+            </Grid>
+
+            <!-- 3. Keyboards Content Container (Height="*" allows layout stretching) -->
+            <Grid Grid.Row="2" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+
+                <!-- layout A: STANDARD 60% or TKL Layout -->
+                <Viewbox Visibility="{Binding IsStandardOrTklLayout, Converter={StaticResource BooleanToVisibilityConverter}}" 
+                         Stretch="Fill" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                    <Grid Height="240">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="750" />         <!-- Left 60% Area -->
+                            <ColumnDefinition Width="Auto" />      <!-- TKL Cluster -->
+                        </Grid.ColumnDefinitions>
+
+                    <!-- Left 60% Layout -->
+                    <Grid Grid.Column="0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="1*"/>
+                            <RowDefinition Height="1*"/>
+                            <RowDefinition Height="1*"/>
+                            <RowDefinition Height="1*"/>
+                            <RowDefinition Height="1*"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- ROW 0 (ESC, 1-0, -, =, Backspace) -->
+                        <Grid Grid.Row="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="2*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="Esc" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x1B" Style="{StaticResource KeyButtonStyle}"/>
+                            <Button Grid.Column="1" Command="{Binding KeyCommand}" CommandParameter="0x31|0x70" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="1|!|F1">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="2" Command="{Binding KeyCommand}" CommandParameter="0x32|0x71" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="2|@|F2">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="3" Command="{Binding KeyCommand}" CommandParameter="0x33|0x72" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="3|#|F3">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="4" Command="{Binding KeyCommand}" CommandParameter="0x34|0x73" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="4|$|F4">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="5" Command="{Binding KeyCommand}" CommandParameter="0x35|0x74" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="5|%|F5">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="6" Command="{Binding KeyCommand}" CommandParameter="0x36|0x75" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="6|^|F6">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="7" Command="{Binding KeyCommand}" CommandParameter="0x37|0x76" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="7|&amp;|F7">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="8" Command="{Binding KeyCommand}" CommandParameter="0x38|0x77" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="8|*|F8">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="9" Command="{Binding KeyCommand}" CommandParameter="0x39|0x78" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="9|(|F9">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="10" Command="{Binding KeyCommand}" CommandParameter="0x30|0x79" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="0|)|F10">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="11" Command="{Binding KeyCommand}" CommandParameter="0xBD|0x7A" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="-|_|F11">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="12" Command="{Binding KeyCommand}" CommandParameter="0xBB|0x7B" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="=|+|F12">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="13" Content="Backspace" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x08" Style="{StaticResource KeyButtonStyle}"/>
+                        </Grid>
+
+                        <!-- ROW 1 (Tab, Q-P, [, ], \) -->
+                        <Grid Grid.Row="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.5*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1.5*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="Tab" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x09" Style="{StaticResource KeyButtonStyle}"/>
+                            <Button Grid.Column="1" Command="{Binding KeyCommand}" CommandParameter="0x51" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="q|Q">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="2" Command="{Binding KeyCommand}" CommandParameter="0x57" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="w|W">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="3" Command="{Binding KeyCommand}" CommandParameter="0x45" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="e|E">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="4" Command="{Binding KeyCommand}" CommandParameter="0x52" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="r|R">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="5" Command="{Binding KeyCommand}" CommandParameter="0x54" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="t|T">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="6" Command="{Binding KeyCommand}" CommandParameter="0x59" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="y|Y">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="7" Command="{Binding KeyCommand}" CommandParameter="0x55" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="u|U">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="8" Command="{Binding KeyCommand}" CommandParameter="0x49" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="i|I">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="9" Command="{Binding KeyCommand}" CommandParameter="0x4F" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="o|O">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="10" Command="{Binding KeyCommand}" CommandParameter="0x50" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="p|P">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="11" Command="{Binding KeyCommand}" CommandParameter="0xDB" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="[|{">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="12" Command="{Binding KeyCommand}" CommandParameter="0xDD" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="]|}">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="13" Command="{Binding KeyCommand}" CommandParameter="0xDC" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="\||">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                        </Grid>
+
+                        <!-- ROW 2 (Caps, A-L, ;, ', Enter) -->
+                        <Grid Grid.Row="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.75*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="2.25*"/>
+                            </Grid.ColumnDefinitions>
+                            
+                            <!-- Caps Lock with LED Indicator dot -->
+                            <Button Grid.Column="0" Command="{Binding KeyCommand}" CommandParameter="0x14" Style="{StaticResource CapsKeyStyle}">
+                                <Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                                    <!-- LED Dot in Top-Left -->
+                                    <Ellipse Width="6" Height="6" Margin="6,6,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="#33FFFFFF"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsCapsLockActive}" Value="True">
+                                                        <Setter Property="Fill" Value="#FF00E5FF"/>
+                                                        <Setter Property="Effect">
+                                                            <Setter.Value>
+                                                                <BlurEffect Radius="3"/>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                    <TextBlock Text="Caps" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Button>
+
+                            <Button Grid.Column="1" Command="{Binding KeyCommand}" CommandParameter="0x41" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="a|A">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="2" Command="{Binding KeyCommand}" CommandParameter="0x53" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="s|S">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="3" Command="{Binding KeyCommand}" CommandParameter="0x44" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="d|D">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="4" Command="{Binding KeyCommand}" CommandParameter="0x46" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="f|F">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="5" Command="{Binding KeyCommand}" CommandParameter="0x47" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="g|G">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="6" Command="{Binding KeyCommand}" CommandParameter="0x48" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="h|H">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="7" Command="{Binding KeyCommand}" CommandParameter="0x4A" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="j|J">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="8" Command="{Binding KeyCommand}" CommandParameter="0x4B" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="k|K">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="9" Command="{Binding KeyCommand}" CommandParameter="0x4C" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="l|L">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="10" Command="{Binding KeyCommand}" CommandParameter="0xBA" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter=";|:">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="11" Command="{Binding KeyCommand}" CommandParameter="0xDE" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="'|&quot;">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="12" Content="Enter" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x0D" Style="{StaticResource KeyButtonStyle}"/>
+                        </Grid>
+
+                        <!-- ROW 3 (LShift, Z-M, ,, ., /, RShift) -->
+                        <Grid Grid.Row="3">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2.25*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="2.75*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="Shift" Command="{Binding KeyCommand}" CommandParameter="0x10" Style="{StaticResource ShiftKeyStyle}"/>
+                            <Button Grid.Column="1" Command="{Binding KeyCommand}" CommandParameter="0x5A" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="z|Z">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="2" Command="{Binding KeyCommand}" CommandParameter="0x58" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="x|X">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="3" Command="{Binding KeyCommand}" CommandParameter="0x43" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="c|C">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="4" Command="{Binding KeyCommand}" CommandParameter="0x56" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="v|V">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="5" Command="{Binding KeyCommand}" CommandParameter="0x42" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="b|B">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="6" Command="{Binding KeyCommand}" CommandParameter="0x4E" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="n|N">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="7" Command="{Binding KeyCommand}" CommandParameter="0x4D" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="m|M">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="8" Command="{Binding KeyCommand}" CommandParameter="0xBC" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter=",|&lt;">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="9" Command="{Binding KeyCommand}" CommandParameter="0xBE" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter=".|&gt;">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="10" Command="{Binding KeyCommand}" CommandParameter="0xBF" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="/|?">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="11" Content="Shift" Command="{Binding KeyCommand}" CommandParameter="0x10" Style="{StaticResource ShiftKeyStyle}"/>
+                        </Grid>
+
+                        <!-- ROW 4 (LCtrl, LWin, LAlt, Space, Clipboard 📋, RAlt, Settings ⚙, Fn, RCtrl) -->
+                        <Grid Grid.Row="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.25*"/>
+                                <ColumnDefinition Width="1.25*"/>
+                                <ColumnDefinition Width="1.25*"/>
+                                <ColumnDefinition Width="5.0*"/>
+                                <ColumnDefinition Width="1.25*"/> <!-- Clipboard 📋 -->
+                                <ColumnDefinition Width="1.25*"/>
+                                <ColumnDefinition Width="1.25*"/> <!-- Settings ⚙ replaces RWin -->
+                                <ColumnDefinition Width="1.25*"/>
+                                <ColumnDefinition Width="1.25*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="Ctrl" Command="{Binding KeyCommand}" CommandParameter="0x11" Style="{StaticResource CtrlKeyStyle}"/>
+                            <Button Grid.Column="1" Content="Win" Command="{Binding KeyCommand}" CommandParameter="0x5B" Style="{StaticResource WinKeyStyle}"/>
+                            <Button Grid.Column="2" Content="Alt" Command="{Binding KeyCommand}" CommandParameter="0x12" Style="{StaticResource AltKeyStyle}"/>
+                            <Button Grid.Column="3" Content="Space" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x20" Style="{StaticResource KeyButtonStyle}"/>
+                            
+                            <!-- Clipboard Button besides Spacebar -->
+                            <Button Grid.Column="4" Content="📋" Click="ClipboardButton_Click" ToolTip="Open Clipboard History" Style="{StaticResource KeyButtonStyle}"/>
+                            
+                            <Button Grid.Column="5" Content="Alt" Command="{Binding KeyCommand}" CommandParameter="0x12" Style="{StaticResource AltKeyStyle}"/>
+                            
+                            <!-- Settings Gear Button -->
+                            <Button Grid.Column="6" Content="⚙" Command="{Binding ToggleSettingsCommand}" Style="{StaticResource KeyButtonStyle}"/>
+                            
+                            <Button Grid.Column="7" Content="Fn" Command="{Binding KeyCommand}" CommandParameter="Fn" Style="{StaticResource FnKeyStyle}"/>
+                            <Button Grid.Column="8" Content="Ctrl" Command="{Binding KeyCommand}" CommandParameter="0x11" Style="{StaticResource CtrlKeyStyle}"/>
+                        </Grid>
+                    </Grid>
+
+                    <!-- Right TKL Navigation Cluster (visible in TKL layout) -->
+                    <Grid Grid.Column="1" 
+                          Width="160" 
+                          Margin="15,0,0,0"
+                          Visibility="{Binding IsTklLayout, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="1*"/>
+                            <RowDefinition Height="1*"/>
+                            <RowDefinition Height="1*"/>
+                            <RowDefinition Height="1*"/>
+                            <RowDefinition Height="1*"/>
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1*"/>
+                            <ColumnDefinition Width="1*"/>
+                            <ColumnDefinition Width="1*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- ROW 0 (PrtSc, ScLk, Pause) -->
+                        <Button Grid.Row="0" Grid.Column="0" Content="PrtSc" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x2C" Style="{StaticResource KeyButtonStyle}"/>
+                        <Button Grid.Row="0" Grid.Column="1" Content="ScLk" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x91" Style="{StaticResource KeyButtonStyle}"/>
+                        <Button Grid.Row="0" Grid.Column="2" Content="Pause" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x13" Style="{StaticResource KeyButtonStyle}"/>
+
+                        <!-- ROW 1 (Insert, Home, PageUp) -->
+                        <Button Grid.Row="1" Grid.Column="0" Content="Ins" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x2D" Style="{StaticResource KeyButtonStyle}"/>
+                        <Button Grid.Row="1" Grid.Column="1" Content="Home" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x24" Style="{StaticResource KeyButtonStyle}"/>
+                        <Button Grid.Row="1" Grid.Column="2" Content="PgUp" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x21" Style="{StaticResource KeyButtonStyle}"/>
+
+                        <!-- ROW 2 (Delete, End, PageDown) -->
+                        <Button Grid.Row="2" Grid.Column="0" Content="Del" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x2E" Style="{StaticResource KeyButtonStyle}"/>
+                        <Button Grid.Row="2" Grid.Column="1" Content="End" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x23" Style="{StaticResource KeyButtonStyle}"/>
+                        <Button Grid.Row="2" Grid.Column="2" Content="PgDn" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x22" Style="{StaticResource KeyButtonStyle}"/>
+
+                        <!-- ROW 3 (Spacer / Up Arrow) -->
+                        <Button Grid.Row="3" Grid.Column="1" Content="▲" Command="{Binding KeyCommand}" CommandParameter="0x26" Style="{StaticResource KeyButtonStyle}"/>
+
+                        <!-- ROW 4 (Left, Down, Right Arrows) -->
+                        <Button Grid.Row="4" Grid.Column="0" Content="◀" Command="{Binding KeyCommand}" CommandParameter="0x25" Style="{StaticResource KeyButtonStyle}"/>
+                        <Button Grid.Row="4" Grid.Column="1" Content="▼" Command="{Binding KeyCommand}" CommandParameter="0x28" Style="{StaticResource KeyButtonStyle}"/>
+                        <Button Grid.Row="4" Grid.Column="2" Content="▶" Command="{Binding KeyCommand}" CommandParameter="0x27" Style="{StaticResource KeyButtonStyle}"/>
+                    </Grid>
+                </Grid>
+            </Viewbox>
+
+
+                <!-- layout B: SPLIT 60% Layout -->
+                <Viewbox Visibility="{Binding IsSplit60Layout, Converter={StaticResource BooleanToVisibilityConverter}}" 
+                         Stretch="Fill" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                    <Grid Height="240">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="360"/>    <!-- Left Half -->
+                            <ColumnDefinition Width="{Binding SplitGapWidth}"/>   <!-- Center Spacer Gap -->
+                            <ColumnDefinition Width="360"/>    <!-- Right Half -->
+                        </Grid.ColumnDefinitions>
+
+                    <!-- Left Half -->
+                    <Grid Grid.Column="0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="1*"/>
+                            <RowDefinition Height="1*"/>
+                            <RowDefinition Height="1*"/>
+                            <RowDefinition Height="1*"/>
+                            <RowDefinition Height="1*"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Row 0: Esc, 1, 2, 3, 4, 5, 6 -->
+                        <Grid Grid.Row="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="Esc" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x1B" Style="{StaticResource KeyButtonStyle}"/>
+                            <Button Grid.Column="1" Command="{Binding KeyCommand}" CommandParameter="0x31|0x70" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="1|!|F1">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="2" Command="{Binding KeyCommand}" CommandParameter="0x32|0x71" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="2|@|F2">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="3" Command="{Binding KeyCommand}" CommandParameter="0x33|0x72" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="3|#|F3">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="4" Command="{Binding KeyCommand}" CommandParameter="0x34|0x73" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="4|$|F4">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="5" Command="{Binding KeyCommand}" CommandParameter="0x35|0x74" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="5|%|F5">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="6" Command="{Binding KeyCommand}" CommandParameter="0x36|0x75" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="6|^|F6">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                        </Grid>
+
+                        <!-- Row 1: Tab, Q, W, E, R, T -->
+                        <Grid Grid.Row="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.5*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="Tab" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x09" Style="{StaticResource KeyButtonStyle}"/>
+                            <Button Grid.Column="1" Command="{Binding KeyCommand}" CommandParameter="0x51" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="q|Q">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="2" Command="{Binding KeyCommand}" CommandParameter="0x57" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="w|W">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="3" Command="{Binding KeyCommand}" CommandParameter="0x45" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="e|E">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="4" Command="{Binding KeyCommand}" CommandParameter="0x52" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="r|R">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="5" Command="{Binding KeyCommand}" CommandParameter="0x54" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="t|T">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                        </Grid>
+
+                        <!-- Row 2: Caps, A, S, D, F, G -->
+                        <Grid Grid.Row="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.75*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                            </Grid.ColumnDefinitions>
+                            
+                            <!-- Caps with LED indicator -->
+                            <Button Grid.Column="0" Command="{Binding KeyCommand}" CommandParameter="0x14" Style="{StaticResource CapsKeyStyle}">
+                                <Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                                    <Ellipse Width="6" Height="6" Margin="6,6,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="#33FFFFFF"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsCapsLockActive}" Value="True">
+                                                        <Setter Property="Fill" Value="#FF00E5FF"/>
+                                                        <Setter Property="Effect">
+                                                            <Setter.Value>
+                                                                <BlurEffect Radius="3"/>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                    <TextBlock Text="Caps" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Button>
+
+                            <Button Grid.Column="1" Command="{Binding KeyCommand}" CommandParameter="0x41" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="a|A">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="2" Command="{Binding KeyCommand}" CommandParameter="0x53" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="s|S">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="3" Command="{Binding KeyCommand}" CommandParameter="0x44" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="d|D">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="4" Command="{Binding KeyCommand}" CommandParameter="0x46" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="f|F">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="5" Command="{Binding KeyCommand}" CommandParameter="0x47" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="g|G">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                        </Grid>
+
+                        <!-- Row 3: LShift, Z, X, C, V, B -->
+                        <Grid Grid.Row="3">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2.25*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="Shift" Command="{Binding KeyCommand}" CommandParameter="0x10" Style="{StaticResource ShiftKeyStyle}"/>
+                            <Button Grid.Column="1" Command="{Binding KeyCommand}" CommandParameter="0x5A" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="z|Z">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="2" Command="{Binding KeyCommand}" CommandParameter="0x58" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="x|X">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="3" Command="{Binding KeyCommand}" CommandParameter="0x43" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="c|C">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="4" Command="{Binding KeyCommand}" CommandParameter="0x56" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="v|V">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="5" Command="{Binding KeyCommand}" CommandParameter="0x42" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="b|B">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                        </Grid>
+
+                        <!-- Row 4: LCtrl, LWin, LAlt, Left Space, Clipboard 📋 -->
+                        <Grid Grid.Row="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.25*"/>
+                                <ColumnDefinition Width="1.25*"/>
+                                <ColumnDefinition Width="1.25*"/>
+                                <ColumnDefinition Width="2.25*"/>
+                                <ColumnDefinition Width="1.25*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="Ctrl" Command="{Binding KeyCommand}" CommandParameter="0x11" Style="{StaticResource CtrlKeyStyle}"/>
+                            <Button Grid.Column="1" Content="Win" Command="{Binding KeyCommand}" CommandParameter="0x5B" Style="{StaticResource WinKeyStyle}"/>
+                            <Button Grid.Column="2" Content="Alt" Command="{Binding KeyCommand}" CommandParameter="0x12" Style="{StaticResource AltKeyStyle}"/>
+                            <Button Grid.Column="3" Content="Space" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x20" Style="{StaticResource KeyButtonStyle}"/>
+                            
+                            <!-- Clipboard Button besides Spacebar -->
+                            <Button Grid.Column="4" Content="📋" Click="ClipboardButton_Click" ToolTip="Open Clipboard History" Style="{StaticResource KeyButtonStyle}"/>
+                        </Grid>
+                    </Grid>
+
+                    <!-- Center Gap Spacer (cool glowing design) -->
+                    <Border Grid.Column="1" Margin="10,20" BorderBrush="#22FFFFFF" BorderThickness="1,0,1,0" CornerRadius="4">
+                        <TextBlock Text="G • B" Foreground="#33FFFFFF" FontSize="11" FontFamily="Segoe UI" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+
+                    <!-- Right Half -->
+                    <Grid Grid.Column="2">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="1*"/>
+                            <RowDefinition Height="1*"/>
+                            <RowDefinition Height="1*"/>
+                            <RowDefinition Height="1*"/>
+                            <RowDefinition Height="1*"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Row 0: 7, 8, 9, 0, -, =, Backspace -->
+                        <Grid Grid.Row="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="2*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Command="{Binding KeyCommand}" CommandParameter="0x37|0x76" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="7|&amp;|F7">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="1" Command="{Binding KeyCommand}" CommandParameter="0x38|0x77" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="8|*|F8">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="2" Command="{Binding KeyCommand}" CommandParameter="0x39|0x78" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="9|(|F9">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="3" Command="{Binding KeyCommand}" CommandParameter="0x30|0x79" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="0|)|F10">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="4" Command="{Binding KeyCommand}" CommandParameter="0xBD|0x7A" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="-|_|F11">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="5" Command="{Binding KeyCommand}" CommandParameter="0xBB|0x7B" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="=|+|F12">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="6" Content="Backspace" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x08" Style="{StaticResource KeyButtonStyle}"/>
+                        </Grid>
+
+                        <!-- Row 1: Y, U, I, O, P, [, ], \ -->
+                        <Grid Grid.Row="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1.5*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Command="{Binding KeyCommand}" CommandParameter="0x59" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="y|Y">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="1" Command="{Binding KeyCommand}" CommandParameter="0x55" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="u|U">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="2" Command="{Binding KeyCommand}" CommandParameter="0x49" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="i|I">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="3" Command="{Binding KeyCommand}" CommandParameter="0x4F" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="o|O">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="4" Command="{Binding KeyCommand}" CommandParameter="0x50" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="p|P">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="5" Command="{Binding KeyCommand}" CommandParameter="0xDB" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="[|{">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="6" Command="{Binding KeyCommand}" CommandParameter="0xDD" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="]|}">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="7" Command="{Binding KeyCommand}" CommandParameter="0xDC" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="\||">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                        </Grid>
+
+                        <!-- Row 2: H, J, K, L, ;, ', Enter -->
+                        <Grid Grid.Row="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="2.25*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Command="{Binding KeyCommand}" CommandParameter="0x48" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="h|H">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="1" Command="{Binding KeyCommand}" CommandParameter="0x4A" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="j|J">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="2" Command="{Binding KeyCommand}" CommandParameter="0x4B" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="k|K">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="3" Command="{Binding KeyCommand}" CommandParameter="0x4C" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="l|L">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="4" Command="{Binding KeyCommand}" CommandParameter="0xBA" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter=";|:">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="5" Command="{Binding KeyCommand}" CommandParameter="0xDE" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="'|&quot;">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="6" Content="Enter" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x0D" Style="{StaticResource KeyButtonStyle}"/>
+                        </Grid>
+
+                        <!-- Row 3: N, M, ,, ., /, RShift -->
+                        <Grid Grid.Row="3">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="2.75*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Command="{Binding KeyCommand}" CommandParameter="0x4E" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="n|N">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="1" Command="{Binding KeyCommand}" CommandParameter="0x4D" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="m|M">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="2" Command="{Binding KeyCommand}" CommandParameter="0xBC" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter=",|&lt;">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="3" Command="{Binding KeyCommand}" CommandParameter="0xBE" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter=".|&gt;">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="4" Command="{Binding KeyCommand}" CommandParameter="0xBF" Style="{StaticResource KeyButtonStyle}">
+                                <MultiBinding Converter="{StaticResource KeyLabelConverter}" ConverterParameter="/|?">
+                                    <Binding Path="IsShiftActive"/>
+                                    <Binding Path="IsCapsLockActive"/>
+                                    <Binding Path="IsFnActive"/>
+                                </MultiBinding>
+                            </Button>
+                            <Button Grid.Column="5" Content="Shift" Command="{Binding KeyCommand}" CommandParameter="0x10" Style="{StaticResource ShiftKeyStyle}"/>
+                        </Grid>
+
+                        <!-- Row 4: Clipboard 📋, Right Space, RAlt, Settings ⚙, Fn, RCtrl -->
+                        <Grid Grid.Row="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.25*"/>
+                                <ColumnDefinition Width="2.25*"/>
+                                <ColumnDefinition Width="1.25*"/>
+                                <ColumnDefinition Width="1.25*"/> <!-- Settings ⚙ -->
+                                <ColumnDefinition Width="1.25*"/>
+                                <ColumnDefinition Width="1.25*"/>
+                            </Grid.ColumnDefinitions>
+                            
+                            <!-- Clipboard Button besides Spacebar -->
+                            <Button Grid.Column="0" Content="📋" Click="ClipboardButton_Click" ToolTip="Open Clipboard History" Style="{StaticResource KeyButtonStyle}"/>
+                            
+                            <Button Grid.Column="1" Content="Space" FontSize="13" Command="{Binding KeyCommand}" CommandParameter="0x20" Style="{StaticResource KeyButtonStyle}"/>
+                            <Button Grid.Column="2" Content="Alt" Command="{Binding KeyCommand}" CommandParameter="0x12" Style="{StaticResource AltKeyStyle}"/>
+                            <Button Grid.Column="3" Content="⚙" Command="{Binding ToggleSettingsCommand}" Style="{StaticResource KeyButtonStyle}"/>
+                            <Button Grid.Column="4" Content="Fn" Command="{Binding KeyCommand}" CommandParameter="Fn" Style="{StaticResource FnKeyStyle}"/>
+                            <Button Grid.Column="5" Content="Ctrl" Command="{Binding KeyCommand}" CommandParameter="0x11" Style="{StaticResource CtrlKeyStyle}"/>
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Viewbox>
+
+            <!-- Clipboard Drawer Overlay -->
+            <Border x:Name="ClipboardDrawer" 
+                    Background="{Binding BgColorBrush}" 
+                    BorderBrush="{Binding BorderColorBrush}" 
+                    BorderThickness="1.5" 
+                    CornerRadius="12" 
+                    Margin="2" 
+                    Visibility="Collapsed">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/> <!-- Header -->
+                        <RowDefinition Height="*"/>    <!-- Content List -->
+                    </Grid.RowDefinitions>
+                    
+                    <!-- Clipboard Header -->
+                    <Grid Grid.Row="0" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/> <!-- Icon/Title -->
+                            <ColumnDefinition Width="*"/>    <!-- Status Message -->
+                            <ColumnDefinition Width="Auto"/> <!-- Refresh Button -->
+                            <ColumnDefinition Width="Auto"/> <!-- Settings Button -->
+                            <ColumnDefinition Width="Auto"/> <!-- Back Button -->
+                        </Grid.ColumnDefinitions>
+                        
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="📋 CLIPBOARD HISTORY" Foreground="{Binding AccentColorBrush}" FontFamily="Segoe UI Black" FontSize="12" FontWeight="Bold"/>
+                        </StackPanel>
+
+                        <!-- Message if history is empty or disabled -->
+                        <TextBlock x:Name="ClipboardStatusText" Grid.Column="1" 
+                                   Text="" Foreground="#88FFFFFF" FontSize="11" 
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,0"/>
+
+                        <Button x:Name="ClipboardRefreshBtn" Grid.Column="2" 
+                                Content="🔄 Refresh" Click="ClipboardRefresh_Click"
+                                Height="22" Padding="6,2" FontSize="10" Margin="0,0,8,0"
+                                Background="#22FFFFFF" Foreground="White" BorderBrush="#44FFFFFF" BorderThickness="1"
+                                Focusable="False">
+                            <Button.Resources>
+                                <Style TargetType="Border">
+                                    <Setter Property="CornerRadius" Value="4"/>
+                                </Style>
+                            </Button.Resources>
+                        </Button>
+
+                        <Button x:Name="ClipboardSettingsBtn" Grid.Column="3" 
+                                Content="⚙ Settings" Click="ClipboardSettings_Click"
+                                Height="22" Padding="6,2" FontSize="10" Margin="0,0,8,0"
+                                Background="#22FFFFFF" Foreground="White" BorderBrush="#44FFFFFF" BorderThickness="1"
+                                Visibility="Collapsed" Focusable="False">
+                            <Button.Resources>
+                                <Style TargetType="Border">
+                                    <Setter Property="CornerRadius" Value="4"/>
+                                </Style>
+                            </Button.Resources>
+                        </Button>
+
+                        <Button Grid.Column="4" 
+                                Content="✕ Close" Click="ClipboardClose_Click"
+                                Height="22" Padding="8,2" FontSize="10"
+                                Background="#33FF1744" Foreground="#FFFF5252" BorderBrush="#88FF1744" BorderThickness="1"
+                                Focusable="False">
+                            <Button.Resources>
+                                <Style TargetType="Border">
+                                    <Setter Property="CornerRadius" Value="4"/>
+                                </Style>
+                            </Button.Resources>
+                        </Button>
+                    </Grid>
+
+                    <!-- Scrollable List of Clipboard Items -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
+                        <ItemsControl x:Name="ClipboardItemsControl">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <!-- Day Separator (Visible only if ShowDaySeparator is true) -->
+                                        <Grid Visibility="{Binding ShowDaySeparator, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <!-- Linebreak before Yesterday / Older sections -->
+                                            <Separator Background="Transparent" Height="15" Grid.Row="0"/>
+                                            <Grid Grid.Row="1" Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding DaySeparatorText}" Foreground="{Binding DataContext.AccentColorBrush, RelativeSource={RelativeSource AncestorType=Window}}" FontSize="11" FontWeight="Bold" Margin="4,0,8,0"/>
+                                                <Separator Grid.Column="1" Background="#33FFFFFF" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Grid>
+
+                                        <!-- Item Border Card -->
+                                        <Border Background="#15FFFFFF" BorderBrush="#22FFFFFF" BorderThickness="1" CornerRadius="8" Margin="0,0,0,6" Padding="8,6">
+                                            <Grid>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/> <!-- Subtle Timestamp -->
+                                                    <RowDefinition Height="Auto"/> <!-- Content + Actions -->
+                                                </Grid.RowDefinitions>
+
+                                                <!-- Top Row: Timestamp -->
+                                                <Grid Grid.Row="0" Margin="0,0,0,4">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="0" 
+                                                               Text="{Binding TimestampText}" 
+                                                               Foreground="#88FFFFFF" 
+                                                               FontSize="10" 
+                                                               FontStyle="Italic" 
+                                                               VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="1" 
+                                                               Text="📌 Pinned" 
+                                                               Foreground="#FFFFD700" 
+                                                               FontSize="10" 
+                                                               FontWeight="Bold" 
+                                                               Visibility="{Binding IsPinned, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                               VerticalAlignment="Center"/>
+                                                </Grid>
+
+                                                <!-- Bottom Row: Content & Actions -->
+                                                <Grid Grid.Row="1">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>    <!-- Text preview or Image thumbnail -->
+                                                        <ColumnDefinition Width="Auto"/> <!-- Preview Eye -->
+                                                        <ColumnDefinition Width="Auto"/> <!-- Pin/Unpin Toggle -->
+                                                        <ColumnDefinition Width="Auto"/> <!-- Paste Button -->
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <!-- Text Preview: Clamped to 3 lines max -->
+                                                    <TextBlock Grid.Column="0" 
+                                                               Text="{Binding PreviewText}" 
+                                                               Foreground="#EFEFEF" 
+                                                               FontSize="12" 
+                                                               TextWrapping="Wrap" 
+                                                               MaxHeight="54"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               VerticalAlignment="Center"
+                                                               Visibility="{Binding IsText, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+
+                                                    <!-- Image Preview: Thumbnail -->
+                                                    <Image Grid.Column="0" 
+                                                           Source="{Binding ImageContent}" 
+                                                           MaxHeight="60" 
+                                                           MaxWidth="150"
+                                                           HorizontalAlignment="Left"
+                                                           Stretch="Uniform"
+                                                           VerticalAlignment="Center"
+                                                           Visibility="{Binding IsImage, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+
+                                                    <!-- Eye Button for Full Hover Preview -->
+                                                    <Button Grid.Column="1" 
+                                                            Content="👁" 
+                                                            Tag="{Binding}"
+                                                            MouseEnter="ClipboardEye_MouseEnter"
+                                                            MouseLeave="ClipboardEye_MouseLeave"
+                                                            Width="30" Height="26"
+                                                            Margin="8,0"
+                                                            Background="#22FFFFFF" Foreground="White" BorderBrush="#33FFFFFF" BorderThickness="1"
+                                                            Focusable="False"
+                                                            VerticalAlignment="Center">
+                                                        <Button.Resources>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="CornerRadius" Value="4"/>
+                                                            </Style>
+                                                        </Button.Resources>
+                                                    </Button>
+
+                                                    <!-- Pin / Unpin Button -->
+                                                    <Button Grid.Column="2" 
+                                                            Click="ClipboardPinItem_Click"
+                                                            Tag="{Binding}"
+                                                            Width="45" Height="26"
+                                                            Margin="0,0,8,0"
+                                                            Focusable="False"
+                                                            VerticalAlignment="Center">
+                                                        <Button.Resources>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="CornerRadius" Value="4"/>
+                                                            </Style>
+                                                        </Button.Resources>
+                                                        <Button.Style>
+                                                            <Style TargetType="Button">
+                                                                <Setter Property="Background" Value="#15FFFFFF"/>
+                                                                <Setter Property="Foreground" Value="White"/>
+                                                                <Setter Property="BorderBrush" Value="#33FFFFFF"/>
+                                                                <Setter Property="BorderThickness" Value="1"/>
+                                                                <Setter Property="Content" Value="Pin"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                                                        <Setter Property="Background" Value="#33FFD700"/>
+                                                                        <Setter Property="Foreground" Value="#FFFFD700"/>
+                                                                        <Setter Property="BorderBrush" Value="#88FFD700"/>
+                                                                        <Setter Property="Content" Value="Unpin"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+
+                                                    <!-- Paste Button -->
+                                                    <Button Grid.Column="3" 
+                                                            Content="Paste" 
+                                                            Click="ClipboardPasteItem_Click"
+                                                            Tag="{Binding}"
+                                                            Width="55" Height="26"
+                                                            Background="#15FFFFFF" Foreground="{Binding DataContext.AccentColorBrush, RelativeSource={RelativeSource AncestorType=Window}}" BorderBrush="{Binding DataContext.AccentColorBrush, RelativeSource={RelativeSource AncestorType=Window}}" BorderThickness="1"
+                                                            FontSize="11" FontWeight="Bold"
+                                                            Focusable="False"
+                                                            VerticalAlignment="Center">
+                                                        <Button.Resources>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="CornerRadius" Value="4"/>
+                                                            </Style>
+                                                        </Button.Resources>
+                                                    </Button>
+                                                </Grid>
+                                            </Grid>
+                                        </Border>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <!-- Advanced Settings Drawer Overlay -->
+            <Border x:Name="AdvSettingsDrawer" 
+                    Background="{Binding BgColorBrush}" 
+                    BorderBrush="{Binding AccentColorBrush}" 
+                    BorderThickness="1.5" 
+                    CornerRadius="12" 
+                    Margin="2" 
+                    Visibility="Collapsed">
+                <Grid Margin="15">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/> <!-- Header -->
+                        <RowDefinition Height="*"/>    <!-- Theme & Color controls -->
+                    </Grid.RowDefinitions>
+
+                    <!-- Header -->
+                    <Grid Grid.Row="0" Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="⚙ ADVANCED STYLING &amp; THEMES" Foreground="{Binding AccentColorBrush}" FontFamily="Segoe UI Black" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <Button Grid.Column="1" 
+                                Content="✕ Close" Click="AdvSettingsClose_Click"
+                                Height="22" Padding="8,2" FontSize="10"
+                                Background="#33FF1744" Foreground="#FFFF5252" BorderBrush="#88FF1744" BorderThickness="1"
+                                Focusable="False">
+                            <Button.Resources>
+                                <Style TargetType="Border">
+                                    <Setter Property="CornerRadius" Value="4"/>
+                                </Style>
+                            </Button.Resources>
+                        </Button>
+                    </Grid>
+
+                    <!-- Content -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
+                        <StackPanel Margin="0,0,10,0">
+                            <!-- Theme Presets -->
+                            <TextBlock Text="Theme Presets" Foreground="White" FontSize="11" FontWeight="Bold" Margin="0,0,0,8"/>
+                            <UniformGrid Columns="5" Margin="0,0,0,15">
+                                <Button Content="Cyber Cyan" Click="ThemeButton_Click" Tag="CyberCyan" Style="{StaticResource ThemeSelectButtonStyle}"/>
+                                <Button Content="Neon Pink" Click="ThemeButton_Click" Tag="NeonPink" Style="{StaticResource ThemeSelectButtonStyle}"/>
+                                <Button Content="Dark Obsidian" Click="ThemeButton_Click" Tag="DarkObsidian" Style="{StaticResource ThemeSelectButtonStyle}"/>
+                                <Button Content="Emerald Forest" Click="ThemeButton_Click" Tag="EmeraldForest" Style="{StaticResource ThemeSelectButtonStyle}"/>
+                                <Button Content="Solar Flare" Click="ThemeButton_Click" Tag="SolarFlare" Style="{StaticResource ThemeSelectButtonStyle}"/>
+                            </UniformGrid>
+
+                            <Separator Background="#22FFFFFF" Margin="0,0,0,12"/>
+
+                            <!-- Custom Color Selectors -->
+                            <TextBlock Text="Custom Colors" Foreground="White" FontSize="11" FontWeight="Bold" Margin="0,0,0,8"/>
+                            
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <!-- Column 0 -->
+                                <StackPanel Grid.Column="0" Grid.Row="0" Margin="0,0,15,10">
+                                    <TextBlock Text="Background Color" Foreground="#88FFFFFF" FontSize="10" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="BgColorCombo" SelectionChanged="ColorCombo_SelectionChanged" Tag="BgColor" Style="{StaticResource ColorComboBoxStyle}"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="0" Grid.Row="1" Margin="0,0,15,10">
+                                    <TextBlock Text="Key Background" Foreground="#88FFFFFF" FontSize="10" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="KeyBgColorCombo" SelectionChanged="ColorCombo_SelectionChanged" Tag="KeyBgColor" Style="{StaticResource ColorComboBoxStyle}"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="0" Grid.Row="2" Margin="0,0,15,10">
+                                    <TextBlock Text="Accent/Glow Color" Foreground="#88FFFFFF" FontSize="10" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="AccentColorCombo" SelectionChanged="ColorCombo_SelectionChanged" Tag="AccentColor" Style="{StaticResource ColorComboBoxStyle}"/>
+                                </StackPanel>
+
+                                <!-- Column 1 -->
+                                <StackPanel Grid.Column="1" Grid.Row="0" Margin="0,0,0,10">
+                                    <TextBlock Text="Border Color" Foreground="#88FFFFFF" FontSize="10" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="BorderColorCombo" SelectionChanged="ColorCombo_SelectionChanged" Tag="BorderColor" Style="{StaticResource ColorComboBoxStyle}"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Grid.Row="1" Margin="0,0,0,10">
+                                    <TextBlock Text="Key Text Color" Foreground="#88FFFFFF" FontSize="10" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="KeyTextColorCombo" SelectionChanged="ColorCombo_SelectionChanged" Tag="KeyTextColor" Style="{StaticResource ColorComboBoxStyle}"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            </Grid>
+
+            <!-- 4. Resize Grip in the bottom-right corner -->
+            <Border x:Name="ResizeGrip"
+                    Grid.Row="2"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    Width="18" Height="18"
+                    Margin="0,0,2,2"
+                    Cursor="SizeNWSE"
+                    Background="Transparent"
+                    MouseDown="ResizeGrip_MouseDown"
+                    MouseMove="ResizeGrip_MouseMove"
+                    MouseUp="ResizeGrip_MouseUp"
+                    ToolTip="Drag to resize keyboard">
+                <Path Data="M 12,0 L 12,12 L 0,12 Z M 8,0 L 8,8 L 0,8 Z" 
+                      Fill="#77FFFFFF" 
+                      HorizontalAlignment="Right" 
+                      VerticalAlignment="Bottom" 
+                      Margin="0,0,2,2" 
+                      Width="10" Height="10" 
+                      Stretch="Fill"/>
+            </Border>
+        </Grid>
+    </Border>
+</Window>
