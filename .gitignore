@@ -1,0 +1,19 @@
+# Build directories
+bin/
+obj/
+
+# Visual Studio files
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# OS files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# App user settings / data (ignore to prevent overwriting user config)
+settings.json
+pinned_clipboard.json
